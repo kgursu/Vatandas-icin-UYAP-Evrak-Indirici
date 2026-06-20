@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Vatandaş için UYAP Evrak İndirici</title>
+  <style>
+    body {
+      width: 280px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      margin: 0;
+      background: #f5f7fa;
+      color: #222;
+    }
+    .header {
+      background: #1565c0;
+      color: #fff;
+      padding: 14px 16px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .body { padding: 14px 16px; }
+    .field { margin-bottom: 12px; }
+    label {
+      display: block;
+      font-size: 11px;
+      color: #777;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 13px;
+      box-sizing: border-box;
+      background: #fff;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #1565c0;
+    }
+    .save-btn {
+      width: 100%;
+      padding: 8px;
+      background: #1565c0;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .save-btn:disabled {
+      background: #90a4ae !important;
+      cursor: not-allowed !important;
+    }
+    .show-btn {
+      width: 100%;
+      padding: 8px;
+      background: #fff;
+      color: #1565c0;
+      border: 1px solid #1565c0;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .show-btn:hover { background: #e3f2fd; }
+    .saved {
+      display: none;
+      color: #2e7d32;
+      font-size: 12px;
+      text-align: center;
+      margin-top: 8px;
+    }
+    .tasi-uyari {
+      display: none;
+      background: #fff8e1;
+      border: 1px solid #ffe082;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #5f4400;
+    }
+    .tasi-uyari strong { display: block; margin-bottom: 4px; color: #e65100; }
+    .tasi-kapat {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 11px;
+      color: #1565c0;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .info {
+      color: #777;
+      font-size: 11px;
+      line-height: 1.6;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #eee;
+    }
+    .version { color: #bbb; font-size: 11px; text-align: right; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="header">⚖ Vatandaş için UYAP Evrak İndirici</div>
+  <div class="body">
+    <div class="field">
+      <label>Ana Klasör Adı</label>
+      <input type="text" id="anaKlasor" placeholder="örn: UYAP Evraklar" maxlength="60">
+    </div>
+    <button class="save-btn" id="kaydet">Kaydet</button>
+    <button class="show-btn" id="panelGoster">⚖ İndirici Panelini Göster</button>
+    <div class="saved" id="kaydedildi">✓ Kaydedildi</div>
+
+    <div class="tasi-uyari" id="tasi-uyari">
+      <strong>⚠ Klasör adı değiştirildi</strong>
+      Önceki klasördeki dosyalar (<b id="eski-klasor"></b>) yeni klasöre
+      otomatik taşınmaz. İndirmeler klasörünüzde manuel olarak taşımayı
+      unutmayın.
+      <span class="tasi-kapat" id="tasi-kapat">Tamam, anladım</span>
+    </div>
+
+    <div class="info">
+      Dosyalar tarayıcınızın indirme klasörü altında bu klasöre kaydedilir.<br><br>
+      <b>Klasör yapısı:</b><br>
+      📁 [Ana Klasör]<br>
+      &nbsp;&nbsp;📁 [Yargı Türü]<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;📁 [Mahkeme + Dosya No]<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 1 - Evrak Türü (Tarih)
+    </div>
+    <div class="version" id="ver">v1.0.0</div>
+  </div>
+  <script src="../browser-shim.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

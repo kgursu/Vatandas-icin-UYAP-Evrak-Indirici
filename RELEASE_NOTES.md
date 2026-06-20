@@ -1,0 +1,15 @@
+## Kurulum
+
+**Chrome / Opera / Edge:**
+1. `uyap-indir-chrome.zip` dosyasını indirip bir klasöre çıkarın
+2. `chrome://extensions` adresine gidin, "Geliştirici modu"nu açın
+3. "Paketlenmemiş öğe yükle" ile çıkardığınız klasörü seçin
+
+**Firefox:**
+`uyap-indir-firefox.zip` imzasız olduğu için normal Firefox'ta kalıcı kurulamaz. Geçici yükleme için `about:debugging` > "Bu Firefox" > "Geçici Eklenti Yükle" ile zip'i seçin. Kalıcı kurulum [addons.mozilla.org](https://addons.mozilla.org) imzası gerektirir.
+
+## Kullanım
+
+1. UYAP Vatandaş portalında bir dosya açın
+2. Sağ alttaki panelden "Tümünü İndir" deyin
+3. İndirme bittiğinde özet ekranından eksikleri seçip tekrar indirebilirsiniz

@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Vatandaş için UYAP Evrak İndirici",
+  "version": "1.0.0",
+  "description": "UYAP Vatandaş portalından çoklu evrak indirme: kaldığı yerden devam, akıllı dosya adı, retry mekanizması.",
+
+  "icons": {
+    "16":  "style/img/icons/icon16.png",
+    "48":  "style/img/icons/icon48.png",
+    "128": "style/img/icons/icon128.png"
+  },
+
+  "permissions": [
+    "downloads",
+    "storage",
+    "tabs"
+  ],
+
+  "host_permissions": [
+    "*://vatandas.uyap.gov.tr/*"
+  ],
+
+  "background": {
+    "service_worker": "background/background.js"
+  },
+
+  "content_scripts": [
+    {
+      "matches": ["*://vatandas.uyap.gov.tr/main/jsp/vatandas/index.jsp*"],
+      "js": ["browser-shim.js", "vatandas/content.js"],
+      "css": ["vatandas/style.css"],
+      "run_at": "document_idle"
+    }
+  ],
+
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Vatandaş için UYAP Evrak İndirici"
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": ["vatandas/inject.js", "style/*"],
+      "matches": ["*://vatandas.uyap.gov.tr/*"]
+    }
+  ]
+}
