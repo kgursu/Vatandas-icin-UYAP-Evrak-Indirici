@@ -4,6 +4,10 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:   # Actions sekmesinden elle tetikleme: otomatik test sürümü
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -11,7 +15,47 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+
+      # Sürümü tek kaynaktan türet.
+      # - Tag ile tetikleme: tag tek doğruluk kaynağıdır. Baştaki "v" ve
+      #   tire sonrası (örn. -test1, -beta.2) atılıp manifest-uyumlu sürüm
+      #   elde edilir. Firefox/Chrome yalnızca noktalı sayı kabul eder,
+      #   tire tag ve release adında kalır, manifest.json'a asla yazılmaz.
+      # - Elle tetikleme (workflow_dispatch): manifest'teki mevcut sürümden
+      #   otomatik test tag'i üretilir (v<sürüm>-test.<çalışma no>).
+      - name: Sürümü belirle
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MANIFEST_VER="$(jq -r .version firefox/manifest.json)"
+            TAG="v${MANIFEST_VER}-test.${{ github.run_number }}"
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "auto=true" >> "$GITHUB_OUTPUT"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            MANIFEST_VER="${TAG#v}"             # v1.0.2-test1 -> 1.0.2-test1
+            MANIFEST_VER="${MANIFEST_VER%%-*}"  # 1.0.2-test1 -> 1.0.2
+            echo "auto=false" >> "$GITHUB_OUTPUT"
+            if [[ "$TAG" == *-* ]]; then
+              echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "manifest_version=$MANIFEST_VER" >> "$GITHUB_OUTPUT"
+
+      # Türetilen sürümü her iki manifest'e yaz — paketlenen eklentiler
+      # doğru numarayı taşısın, elle düzenlemeye gerek kalmasın.
+      - name: Sürümü manifest'lere yaz
+        run: |
+          V='${{ steps.ver.outputs.manifest_version }}'
+          for m in firefox/manifest.json chrome/manifest.json; do
+            tmp="$(mktemp)"
+            jq --arg v "$V" '.version = $v' "$m" > "$tmp" && mv "$tmp" "$m"
+            echo "$m -> $(jq -r .version "$m")"
+          done
 
       - name: Build Chrome zip
         run: |
@@ -23,22 +67,18 @@ jobs:
           cd firefox
           zip -r ../uyap-indir-firefox.zip . -x "*.DS_Store"
 
-      - name: Determine pre-release status
-        id: prerelease
+      - name: Release oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "${{ github.ref_name }}" == *-* ]]; then
-            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          ARGS=("${{ steps.ver.outputs.tag }}"
+                uyap-indir-chrome.zip uyap-indir-firefox.zip
+                --title "${{ steps.ver.outputs.tag }}"
+                --notes-file RELEASE_NOTES.md)
+          if [ "${{ steps.ver.outputs.is_prerelease }}" = "true" ]; then
+            ARGS+=(--prerelease)
           fi
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
-        with:
-          name: ${{ github.ref_name }}
-          draft: false
-          prerelease: ${{ steps.prerelease.outputs.is_prerelease }}
-          files: |
-            uyap-indir-chrome.zip
-            uyap-indir-firefox.zip
-          body_path: RELEASE_NOTES.md
+          if [ "${{ steps.ver.outputs.auto }}" = "true" ]; then
+            ARGS+=(--target "${{ github.sha }}")
+          fi
+          gh release create "${ARGS[@]}"
