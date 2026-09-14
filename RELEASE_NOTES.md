@@ -1,3 +1,12 @@
+## Sürüm 1.0.1
+
+### Yeni özellikler
+- Özet ekranında arama kutusuna aralık yazıp ("4604-7055") yanındaki "Seç" butonuyla o aralıktaki evrakları toplu işaretleme
+- Tek numara da yazılabilir ("4604"), o evrak işaretlenir; aralık seçimi mevcut seçime eklenir
+
+### Düzeltmeler
+- Tarihe göre (seçimli) indirme sırasında oturum/sunucu hatasıyla kesilince, devam ederken seçim korunuyor ve kaldığı noktadan sürüyor (önceden tüm listeden devam etmeye çalışıyordu)
+
 ## Kurulum
 
 **Chrome / Opera / Edge:**

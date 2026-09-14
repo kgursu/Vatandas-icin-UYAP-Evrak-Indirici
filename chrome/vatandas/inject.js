@@ -441,38 +441,61 @@
       this.htmlEvraklar = new Set(); // HTML formatında inen evrakların indexleri
       SessionPing.baslat(); // Session canlı tut
 
+      // Durum kaydetme yardımcısı — seçim modunda seçili listeyi de saklar
+      const kaydetDurum = (tamamlanan) => durumKaydet({
+        dosyaId:      meta.dosyaId,
+        toplam:       liste.length,
+        tamamlanan,
+        basarisizlar: this.basarisizlar,
+        secili:       sadeceBunlar ? [...sadeceBunlar] : null,
+        zaman:        Date.now()
+      });
+
       // İlk başlatma — önceki tamamlanmamış kayıt var mı?
       let startIdx = 0;
       if (!sadeceBunlar) {
         const mevcut = durumYukle(meta.dosyaId);
         if (mevcut && mevcut.dosyaId === meta.dosyaId) {
-          // Tümü tamamlanmış ama başarısızlar var — direkt özet ekranı göster
-          if (mevcut.tamamlanan >= mevcut.toplam && mevcut.basarisizlar?.length > 0) {
+          const seciliMod   = !!(mevcut.secili && mevcut.secili.length);
+          const seciliSet   = seciliMod ? new Set(mevcut.secili) : null;
+          const basarisizIdler = new Set((mevcut.basarisizlar || []).map(e => e.evrakId));
+
+          // Henüz denenmemiş (indirilmemiş) evraklar
+          let kalanIdler = liste.slice(mevcut.tamamlanan).map(e => e.evrakId);
+          if (seciliMod) kalanIdler = kalanIdler.filter(id => seciliSet.has(id));
+
+          // Kalan yok, sadece başarısızlar var — direkt özet ekranı göster
+          if (kalanIdler.length === 0 && basarisizIdler.size > 0) {
             this.calisiyor = false;
-            const basarisizIdler = new Set(mevcut.basarisizlar.map(e => e.evrakId));
-            UI.ozetGoster(liste, mevcut.basarisizlar, basarisizIdler);
+            UI.ozetGoster(liste, mevcut.basarisizlar, new Set(basarisizIdler));
             return;
           }
-          const devam = await UI.confirm(
-            `Tamamlanmamış indirme var.<br><br>` +
-            `<b>${mevcut.tamamlanan}/${mevcut.toplam}</b> evrak indirilmişti` +
-            (mevcut.basarisizlar?.length ? `, <span style="color:#c62828">${mevcut.basarisizlar.length} başarısız</span>` : "") +
-            `.<br><br>Kaldığı yerden devam etmek ister misiniz?`
-          );
-          if (devam) {
-            this.calisiyor = false;
-            const basarisizIdler  = new Set((mevcut.basarisizlar || []).map(e => e.evrakId));
-            const indirilmemisler = new Set(liste.slice(mevcut.tamamlanan).map(e => e.evrakId));
-            const seciliIdler     = new Set([...basarisizIdler, ...indirilmemisler]);
-            UI.ozetGoster(liste, (mevcut.basarisizlar || []), seciliIdler);
-            return;
+          // Kalan da başarısız da yok — temiz, normal başlat
+          if (kalanIdler.length === 0 && basarisizIdler.size === 0) {
+            durumSil(meta.dosyaId);
           } else {
-            durumSil(meta.dosyaId); // Baştan başla — temizle
+            const toplamGoster  = seciliMod ? mevcut.secili.length : mevcut.toplam;
+            const yapilanGoster = toplamGoster - kalanIdler.length;
+            const devam = await UI.confirm(
+              `Tamamlanmamış indirme var.<br><br>` +
+              (seciliMod ? `(Seçimli indirme) ` : ``) +
+              `<b>${yapilanGoster}/${toplamGoster}</b> evrak işlenmişti` +
+              (mevcut.basarisizlar?.length ? `, <span style="color:#c62828">${mevcut.basarisizlar.length} başarısız</span>` : "") +
+              `.<br><br>Kaldığı yerden devam etmek ister misiniz?`
+            );
+            if (devam) {
+              this.calisiyor = false;
+              const seciliIdler = new Set([...basarisizIdler, ...kalanIdler]);
+              UI.ozetGoster(liste, (mevcut.basarisizlar || []), seciliIdler);
+              return;
+            } else {
+              durumSil(meta.dosyaId); // Baştan başla — temizle
+            }
           }
         }
       }
 
-      durumKaydet({ dosyaId: meta.dosyaId, toplam: liste.length, tamamlanan: startIdx, basarisizlar: [], zaman: Date.now() });
+      kaydetDurum(startIdx);
 
       const ilerlemeToplam = sadeceBunlar ? sadeceBunlar.size : liste.length;
       let secilenSayac = 0, oncekiI = -1;
@@ -480,7 +503,7 @@
       let retry = 0, i = startIdx;
       while (i < liste.length) {
         if (this.duraklatildi) {
-          durumKaydet({ dosyaId: meta.dosyaId, toplam: liste.length, tamamlanan: i, basarisizlar: this.basarisizlar, zaman: Date.now() });
+          kaydetDurum(i);
           break;
         }
         const evrak = liste[i];
@@ -509,7 +532,7 @@
             if (analiz.tip === "session") {
               Motor.duraklat();
               SessionPing.durdur();
-              durumKaydet({ dosyaId: meta.dosyaId, toplam: liste.length, tamamlanan: i, basarisizlar: this.basarisizlar, zaman: Date.now() });
+              kaydetDurum(i);
               UI.setText("⚠ Oturum süresi dolmuş!");
               UI.setAlt("UYAP'a tekrar giriş yapın, sonra devam edin");
               UI.sessionUyarisi();
@@ -537,7 +560,7 @@
           const kaydetSonuc = await this.kaydet(xhr.response, xhr, evrak.filenameBase);
           if (kaydetSonuc.ext === "html") this.htmlEvraklar.add(evrak.evrakId);
           retry = 0; this.interval = Math.max(this.interval - 100, 300);
-          durumKaydet({ dosyaId: meta.dosyaId, toplam: liste.length, tamamlanan: i + 1, basarisizlar: this.basarisizlar, zaman: Date.now() });
+          kaydetDurum(i + 1);
           i++;
         } catch (err) {
           WARN(`Evrak ${evrak.evrakId}:`, err.message);
@@ -553,7 +576,7 @@
       if (!this.duraklatildi) {
         // Başarısızlar varsa storage'a kaydet, yoksa temizle
         if (this.basarisizlar.length > 0) {
-          durumKaydet({ dosyaId: meta.dosyaId, toplam: liste.length, tamamlanan: liste.length, basarisizlar: this.basarisizlar, zaman: Date.now() });
+          kaydetDurum(liste.length);
         } else {
           durumSil(meta.dosyaId);
         }
@@ -728,9 +751,14 @@
           </div>
 
           <div style="padding:8px 18px;border-bottom:1px solid #eee;flex-shrink:0;display:flex;flex-direction:column;gap:6px;">
-            <input id="uyap-ozet-filtre" type="text" placeholder="Numara veya isim ara… (örn: 01160)"
-              style="width:100%;padding:6px 10px;border:1px solid #ddd;border-radius:6px;
-                     font-size:12px;box-sizing:border-box;">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input id="uyap-ozet-filtre" type="text" placeholder="Ara veya aralık seç (örn: 4604-7055)"
+                style="flex:1;padding:6px 10px;border:1px solid #ddd;border-radius:6px;
+                       font-size:12px;box-sizing:border-box;">
+              <button id="uyap-ozet-aralik-sec" title="Numarayı veya aralığı işaretle"
+                style="border:none;background:#e3f2fd;color:#1565c0;padding:6px 12px;
+                       border-radius:6px;cursor:pointer;font-size:12px;white-space:nowrap;">Seç</button>
+            </div>
             <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#666;">
               <label style="white-space:nowrap;">Tarihten sonra seç:</label>
               <input type="date" id="uyap-ozet-tarih"
@@ -815,12 +843,38 @@
 
       filtreInput.addEventListener("input", () => {
         const aramaMetni = filtreInput.value.toLowerCase().trim();
+        const aralikMi = /^\d+\s*-\s*\d+$/.test(aramaMetni);
         overlay.querySelectorAll("#uyap-ozet-liste label").forEach(label => {
-          label.style.display = (!aramaMetni || label.textContent.toLowerCase().includes(aramaMetni)) ? "" : "none";
+          // Aralık girişinde satırları gizleme (Seç butonu için)
+          if (!aramaMetni || aralikMi) { label.style.display = ""; return; }
+          label.style.display = label.textContent.toLowerCase().includes(aramaMetni) ? "" : "none";
         });
       });
       filtreInput.addEventListener("click",    e => e.stopPropagation());
       filtreInput.addEventListener("mousedown",e => { e.stopPropagation(); filtreInput.focus(); });
+
+      // Aralık/numara seç — "4604-7055" veya tek numara "4604"
+      overlay.querySelector("#uyap-ozet-aralik-sec").onclick = () => {
+        const ham = filtreInput.value.trim();
+        if (!ham) return;
+        let bas, son;
+        const aralik = ham.match(/^(\d+)\s*-\s*(\d+)$/);
+        if (aralik) {
+          bas = parseInt(aralik[1], 10);
+          son = parseInt(aralik[2], 10);
+          if (bas > son) { const t = bas; bas = son; son = t; }
+        } else if (/^\d+$/.test(ham)) {
+          bas = son = parseInt(ham, 10);
+        } else {
+          return; // sayı/aralık değilse bir şey yapma
+        }
+        // İlgili numaralı evrakları mevcut seçime ekle (numara = idx + 1)
+        overlay.querySelectorAll("input[type=checkbox]").forEach(cb => {
+          const no = parseInt(cb.dataset.idx, 10) + 1;
+          if (no >= bas && no <= son) cb.checked = true;
+        });
+        seciliGuncelle();
+      };
 
       // Tarih ile seçim
       const tarihInput = overlay.querySelector("#uyap-ozet-tarih");
